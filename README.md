@@ -24,4 +24,4 @@
 - `src/Note.xaml` 包含便笺窗口布局。
 - `assets/Fonts` 包含随应用提供的 Noto Serif SC 字体及其 SIL Open Font License。
 
-当前源码使用 WPF 和 Windows 桌面接口。macOS 版需要单独的界面与系统集成实现。
+Windows 版使用 WPF 和 Windows 桌面接口。macOS 使用独立的 SwiftUI 原型，参见 [macOS 构建说明](macOS/README.md)。

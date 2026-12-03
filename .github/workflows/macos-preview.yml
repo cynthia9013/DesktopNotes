@@ -1,0 +1,47 @@
+name: Build macOS preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - macos-preview
+    paths:
+      - 'macOS/**'
+      - '.github/workflows/macos-preview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            architecture: AppleSilicon
+          - runner: macos-15-intel
+            architecture: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and build
+        working-directory: macOS
+        run: sh build-app.sh
+      - name: Package preview
+        working-directory: macOS
+        env:
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          set -eu
+          codesign --verify --strict dist/DesktopNotes.app
+          file dist/DesktopNotes.app/Contents/MacOS/DesktopNotesMac
+          ditto -c -k --sequesterRsrc --keepParent dist/DesktopNotes.app "DesktopNotes-macOS-$ARCHITECTURE.zip"
+      - name: Upload preview package
+        uses: actions/upload-artifact@v4
+        with:
+          name: DesktopNotes-macOS-${{ matrix.architecture }}
+          path: macOS/DesktopNotes-macOS-${{ matrix.architecture }}.zip
+          if-no-files-found: error
+          retention-days: 14
