@@ -37,7 +37,10 @@ jobs:
           set -eu
           codesign --verify --strict dist/DesktopNotes.app
           file dist/DesktopNotes.app/Contents/MacOS/DesktopNotesMac
-          ditto -c -k --sequesterRsrc --keepParent dist/DesktopNotes.app "DesktopNotes-macOS-$ARCHITECTURE.zip"
+          mkdir -p dist/preview
+          ditto dist/DesktopNotes.app dist/preview/DesktopNotes.app
+          cp TrialGuide.png "dist/preview/DesktopNotes-Mac-Guide.png"
+          ditto -c -k --sequesterRsrc dist/preview "DesktopNotes-macOS-$ARCHITECTURE.zip"
       - name: Upload preview package
         uses: actions/upload-artifact@v4
         with:

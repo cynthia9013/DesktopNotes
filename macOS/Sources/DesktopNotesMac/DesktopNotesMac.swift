@@ -118,6 +118,9 @@ struct DesktopNotesView: View {
     @State private var showCategory = false
     @State private var categoryName = ""
     @State private var showArchive = false
+    @AppStorage("finishedFirstRunGuide") private var finishedFirstRunGuide = false
+    @State private var showFirstRunGuide = false
+    @FocusState private var entryHasFocus: Bool
     @State private var now = Date()
     private let clock = Timer.publish(every: 20, on: .main, in: .common).autoconnect()
 
@@ -144,6 +147,15 @@ struct DesktopNotesView: View {
         .background(GlassBackground())
         .background(WindowSizer(focused: focused))
         .onReceive(clock) { now = $0 }
+        .onAppear {
+            if !finishedFirstRunGuide { showFirstRunGuide = true }
+        }
+        .sheet(isPresented: $showFirstRunGuide, onDismiss: {
+            finishedFirstRunGuide = true
+            entryHasFocus = true
+        }) {
+            FirstRunGuide()
+        }
         .sheet(item: $editing) { task in
             TaskEditor(task: task, categories: store.document.categories) { edited in
                 store.update { document in
@@ -188,6 +200,13 @@ struct DesktopNotesView: View {
                         .lineLimit(1)
                 }
             }
+            if !focused {
+                Button { showFirstRunGuide = true } label: {
+                    Image(systemName: "questionmark.circle")
+                }
+                .help("使用引导")
+                .accessibilityLabel("使用引导")
+            }
             Button(focused ? "回总览" : "专注") { focused.toggle() }
         }
     }
@@ -199,7 +218,7 @@ struct DesktopNotesView: View {
             }
             .labelsHidden()
             .frame(width: 86)
-            TextField("记一条事项", text: $title).onSubmit(add)
+            TextField("记一条事项", text: $title).focused($entryHasFocus).onSubmit(add)
             Button("记下", action: add)
         }
     }
