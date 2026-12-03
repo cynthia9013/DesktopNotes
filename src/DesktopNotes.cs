@@ -1178,9 +1178,66 @@ class Prototype {
         trayEntry.Dispose();
         trayList.Enabled = trayList.DropDownItems.Count > 0;
     }
+    static Window BuildFirstRunGuide() {
+        string[] titles = { "先记一条事项", "安排到今天", "打开专注模式" };
+        string[] instructions = {
+            "在总览输入一句话，例如「读十分钟书」。选一个分类，再点「记下」或按 Enter。",
+            "「安排」窗口会自动打开。选「今天」再点保存，事项就会出现在总览的「今天」。也可以先选「未安排」。",
+            "点右上角的「专注」，小窗只显示今天最靠前的两条。勾掉一条，今天的下一条会自动补上。"
+        };
+        var dialog = new Window {
+            Title = "桌面便笺 · 使用引导", Width = 418, SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize, FontFamily = NoteFont(), FontSize = 15,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false
+        };
+        var panel = new StackPanel { Margin = new Thickness(23) };
+        var progress = new TextBlock { Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 10) };
+        var title = new TextBlock { FontSize = 23, FontWeight = FontWeights.SemiBold };
+        var body = new TextBlock {
+            TextWrapping = TextWrapping.Wrap, MinHeight = 72, Margin = new Thickness(0, 9, 0, 11)
+        };
+        panel.Children.Add(progress);
+        panel.Children.Add(title);
+        panel.Children.Add(body);
+        var buttons = new DockPanel { LastChildFill = false };
+        var skip = new Button { Content = "跳过", IsCancel = true, Padding = new Thickness(10, 4, 10, 4) };
+        var next = new Button { IsDefault = true, Padding = new Thickness(10, 4, 10, 4) };
+        var back = new Button { Content = "上一步", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 8, 0) };
+        DockPanel.SetDock(skip, Dock.Left);
+        DockPanel.SetDock(next, Dock.Right);
+        DockPanel.SetDock(back, Dock.Right);
+        buttons.Children.Add(skip);
+        buttons.Children.Add(next);
+        buttons.Children.Add(back);
+        panel.Children.Add(buttons);
+        dialog.Content = panel;
+        int step = 0;
+        Action render = () => {
+            progress.Text = "第 " + (step + 1) + " 步，共 " + titles.Length + " 步";
+            title.Text = titles[step];
+            body.Text = instructions[step];
+            back.Visibility = step == 0 ? Visibility.Collapsed : Visibility.Visible;
+            next.Content = step == titles.Length - 1 ? "开始记事" : "下一步";
+        };
+        back.Click += (sender, args) => { step--; render(); };
+        next.Click += (sender, args) => {
+            if (step == titles.Length - 1) dialog.Close();
+            else { step++; render(); }
+        };
+        render();
+        return dialog;
+    }
     static int Run(bool check) {
         if (check) {
             var prototype = LoadNote();
+            var guide = BuildFirstRunGuide();
+            var guidePanel = (StackPanel)guide.Content;
+            var guideButtons = (DockPanel)guidePanel.Children[3];
+            var guideNext = (Button)guideButtons.Children[1];
+            guideNext.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            guideNext.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if ((string)guideNext.Content != "开始记事")
+                throw new InvalidOperationException("First-run guide navigation check failed.");
             string deleteCheckFolder = Path.Combine(Path.GetFullPath("work"), "check-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(deleteCheckFolder);
             string checkPrimary = Path.Combine(deleteCheckFolder, "sample.txt");
@@ -1454,6 +1511,11 @@ class Prototype {
                 undoCompletion = null;
                 undoDisplay.Visibility = Visibility.Collapsed;
             };
+            Action openGuide = () => {
+                var dialog = BuildFirstRunGuide();
+                dialog.Owner = host;
+                dialog.ShowDialog();
+            };
             Func<Grid, StackPanel> addAllTasksLink = pane => {
                 var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
@@ -1482,6 +1544,10 @@ class Prototype {
                 footer.Children.Add(link);
                 footer.Children.Add(recentLink);
                 footer.Children.Add(undoLink);
+                var guideLink = new Button { Content = "使用引导", FontSize = 10, Foreground = Brushes.DimGray,
+                    Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4, 0, 4, 0) };
+                guideLink.Click += (sender, args) => openGuide();
+                footer.Children.Add(guideLink);
                 Grid.SetRow(footer, 2);
                 pane.Children.Add(footer);
                 return footer;
@@ -2108,94 +2174,16 @@ class Prototype {
             };
             tray.Visible = true;
             showOverview();
+            string firstRunFlag = Path.Combine(folder, "windows-first-run-guide.pref");
+            if (!File.Exists(firstRunFlag)) {
+                host.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => {
+                    openGuide();
+                    try { File.WriteAllText(firstRunFlag, "seen"); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }));
+            }
             return app.Run();
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
